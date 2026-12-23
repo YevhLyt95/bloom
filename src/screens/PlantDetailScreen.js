@@ -72,8 +72,13 @@ export default function PlantDetailScreen({ route, navigation }) {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            await deletePlant(plant.id);
-            navigation.goBack();
+            try{
+              await deletePlant(plant.id);
+              navigation.goBack();
+            } catch (error) {
+              Alert.alert ('Error', 'Could not delete the plant');
+            }
+            
           },
         },
       ]
