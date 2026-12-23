@@ -10,7 +10,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 import { Ionicons } from '@expo/vector-icons';
-import { getAllPlants, markPlantWatered } from '../db/database';
+import { getAllPlants, markPlantWatered, deletePlant } from '../db/database';
 import { colors, typography, spacing } from '../theme/tokens';
 import PrimaryButton from '../components/PrimaryButton';
 
@@ -60,6 +60,26 @@ export default function PlantDetailScreen({ route, navigation }) {
     );
   }
 
+  async function handleDelete() {
+    if (!plant) return;
+
+    Alert.alert(
+      'Delete plant',
+      `Are you sure you want to delete ${plant.name}?`,
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Delete',
+          style: 'destructive',
+          onPress: async () => {
+            await deletePlant(plant.id);
+            navigation.goBack();
+          },
+        },
+      ]
+    );
+  }
+
   return (
     <SafeAreaView style={styles.container}>
       <ScrollView contentContainerStyle={styles.scrollContent}>
@@ -72,6 +92,13 @@ export default function PlantDetailScreen({ route, navigation }) {
             <Ionicons name="chevron-back" size={22} color={colors.text} />
           </Pressable>
           <Ionicons name="leaf" size={76} color={colors.green} />
+
+          <Pressable
+            onPress = {handleDelete}
+            style = {({ pressed }) => [styles.deleteBtn, pressed && { opacity: 0.75 }]}
+          >
+            <Ionicons name = "trash-outline" size={20} color="#D92D20" />
+          </Pressable>
         </View>
 
         {/* main card */}
@@ -170,6 +197,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     position: 'relative',
   },
+  deleteBtn: {
+  position: 'absolute',
+  top: spacing.md,
+  right: spacing.lg,
+  width: 36,
+  height: 36,
+  borderRadius: 18,
+  backgroundColor: colors.bg,
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 10,
+},
   backBtn: {
     position: 'absolute',
     top: spacing.md,
@@ -180,6 +219,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.bg,
     alignItems: 'center',
     justifyContent: 'center',
+    zIndex: 10,
   },
   detailCard: {
     flex: 1,
