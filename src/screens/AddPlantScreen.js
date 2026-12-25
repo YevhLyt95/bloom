@@ -7,11 +7,14 @@ import {
   ScrollView,
   StyleSheet,
   Alert,
+  Image,
 } from 'react-native';
-import { scheduleWateringReminder } from '../utils/notifications';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import * as ImagePicker from 'expo-image-picker';
 import { addPlant } from '../db/database';
+import { scheduleWateringReminder } from '../utils/notifications';
+import { savePlantPhotoLocally } from '../utils/media';
 import { colors, typography, spacing } from '../theme/tokens';
 import PrimaryButton from '../components/PrimaryButton';
 
@@ -20,7 +23,59 @@ export default function AddPlantScreen({ navigation }) {
   const [plantType, setPlantType] = useState('Indoor plant');
   const [waterFrequency, setWaterFrequency] = useState('3');
   const [notes, setNotes] = useState('');
+  const [photoUri, setPhotoUri] = useState(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  async function pickFromGallery() {
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Permission required',
+        'Allow photo library access to pick a plant photo.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+    });
+
+    if (!result.canceled && result.assets?.[0]?.uri) {
+      setPhotoUri(result.assets[0].uri);
+    }
+  }
+
+  async function takePhotoWithCamera() {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Permission required',
+        'Allow camera access to take a plant photo.'
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchCameraAsync({
+      allowsEditing: true,
+      aspect: [1, 1],
+      quality: 0.7,
+    });
+
+    if (!result.canceled && result.assets?.[0]?.uri) {
+      setPhotoUri(result.assets[0].uri);
+    }
+  }
+
+  function handleSelectPhotoSource() {
+    Alert.alert('Add plant photo', 'Choose how you want to add a photo:', [
+      { text: 'Take photo', onPress: takePhotoWithCamera },
+      { text: 'Choose from gallery', onPress: pickFromGallery },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  }
 
   async function handleSave() {
     const cleanName = name.trim();
@@ -30,15 +85,21 @@ export default function AddPlantScreen({ navigation }) {
     }
 
     const parsedDays = Number(waterFrequency);
-    const days = Number.isFinite(parsedDays) && parsedDays > 0 ? parsedDays : 3;
+    const days =
+      Number.isFinite(parsedDays) && parsedDays > 0 ? parsedDays : 3;
 
     setIsSaving(true);
     try {
+      const savedPhotoUri = photoUri
+        ? await savePlantPhotoLocally(photoUri)
+        : null;
+
       await addPlant({
         name: cleanName,
         plantType: plantType.trim() || 'Indoor plant',
         waterFrequencyDays: days,
         notes: notes.trim(),
+        photoUri: savedPhotoUri,
       });
 
       try {
@@ -46,6 +107,7 @@ export default function AddPlantScreen({ navigation }) {
       } catch (notifError) {
         console.log('Notification scheduling skipped: ', notifError);
       }
+
       navigation.goBack();
     } catch (error) {
       Alert.alert('Error', 'Could not save the plant.');
@@ -56,7 +118,6 @@ export default function AddPlantScreen({ navigation }) {
 
   return (
     <SafeAreaView style={styles.container}>
-      {/* cross sign left and title */}
       <View style={styles.topBar}>
         <Pressable
           onPress={() => navigation.goBack()}
@@ -72,11 +133,22 @@ export default function AddPlantScreen({ navigation }) {
         contentContainerStyle={styles.form}
         keyboardShouldPersistTaps="handled"
       >
-        {/* placeholder for plant photo */}
-        <View style={styles.photoBox}>
-          <Ionicons name="camera-outline" size={28} color={colors.green} />
-          <Text style={typography.caption}>Add photo</Text>
-        </View>
+        <Pressable
+          onPress={handleSelectPhotoSource}
+          style={({ pressed }) => [
+            styles.photoBox,
+            pressed && { opacity: 0.85 },
+          ]}
+        >
+          {photoUri ? (
+            <Image source={{ uri: photoUri }} style={styles.photoPreview} />
+          ) : (
+            <>
+              <Ionicons name="camera-outline" size={28} color={colors.green} />
+              <Text style={typography.caption}>Add photo</Text>
+            </>
+          )}
+        </Pressable>
 
         <Text style={styles.label}>Plant name</Text>
         <TextInput
@@ -159,6 +231,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 6,
     marginBottom: spacing.md,
+    overflow: 'hidden',
+  },
+  photoPreview: {
+    width: '100%',
+    height: '100%',
   },
   label: {
     ...typography.p,

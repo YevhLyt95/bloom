@@ -36,7 +36,7 @@ export default function PlantDetailScreen({ route, navigation }) {
     if (!plant) return;
     setIsUpdating(true);
     try {
-      await markPlantWatered(plant.id);
+      await markPlantWatered(plant.id, plant.water_frequency_days);
       await loadPlant();
       try {
         await scheduleWateringReminder(plant.name, plant.water_frequency_days);
