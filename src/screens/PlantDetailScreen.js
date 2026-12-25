@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { getAllPlants, markPlantWatered, deletePlant } from '../db/database';
 import { colors, typography, spacing } from '../theme/tokens';
 import PrimaryButton from '../components/PrimaryButton';
+import { scheduleWateringReminder } from '../utils/notifications';
 
 export default function PlantDetailScreen({ route, navigation }) {
   const { plantId } = route.params;
@@ -37,6 +38,11 @@ export default function PlantDetailScreen({ route, navigation }) {
     try {
       await markPlantWatered(plant.id);
       await loadPlant();
+      try {
+        await scheduleWateringReminder(plant.name, plant.water_frequency_days);
+      } catch (notifError) {
+        console.log('Notification scheduling skipped: ', notifError);
+      }
       Alert.alert('Watered', `${plant.name} marked as watered today.`);
     } catch (error) {
       Alert.alert('Error', 'Could not update watering status.');

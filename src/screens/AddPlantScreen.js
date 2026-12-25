@@ -8,6 +8,7 @@ import {
   StyleSheet,
   Alert,
 } from 'react-native';
+import { scheduleWateringReminder } from '../utils/notifications';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { addPlant } from '../db/database';
@@ -39,6 +40,12 @@ export default function AddPlantScreen({ navigation }) {
         waterFrequencyDays: days,
         notes: notes.trim(),
       });
+
+      try {
+        await scheduleWateringReminder(cleanName, days);
+      } catch (notifError) {
+        console.log('Notification scheduling skipped: ', notifError);
+      }
       navigation.goBack();
     } catch (error) {
       Alert.alert('Error', 'Could not save the plant.');
